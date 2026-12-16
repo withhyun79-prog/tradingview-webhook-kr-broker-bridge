@@ -1,0 +1,84 @@
+//@version=5
+// ─────────────────────────────────────────────────────────────
+// A∴ Trend Filter — EMA / RSI / ATR (무료 공개판)
+//
+// 목적: 추세 방향과 변동성만 정리해 주는 '신호 정리' 지표입니다.
+//       매매 판단·주문·수익과 무관하며, 어떤 결과도 보장하지 않습니다.
+// 사용: 1) 지표 추가  2) 알림(Alert) → 조건 "Any alert() function call" 또는 "A∴ Long/Short"
+//       3) 알림의 Webhook URL 칸에 본인 수신 서버 주소를 넣으면 아래 JSON이 전송됩니다.
+// 홈페이지: https://withhyun79-prog.github.io/
+// 상담 신청서: https://docs.google.com/forms/d/e/1FAIpQLSdhk6FnPQh4rtJOGUDhvMO5zlarfizSM8ZGnVa8RiRZ6p7Igw/viewform
+// ─────────────────────────────────────────────────────────────
+indicator("A∴ Trend Filter (EMA·RSI·ATR)", "A∴ Trend Filter", overlay = true, max_labels_count = 500)
+
+// ── 1) 추세 ──────────────────────────────────────────────
+grpT        = "1) 추세"
+emaFastLen  = input.int(21,  "빠른 EMA",            minval = 2,  group = grpT)
+emaSlowLen  = input.int(55,  "느린 EMA",            minval = 3,  group = grpT)
+emaTrendLen = input.int(200, "장기 EMA(추세 기준)", minval = 10, group = grpT)
+
+// ── 2) 모멘텀 ────────────────────────────────────────────
+grpM     = "2) 모멘텀"
+rsiLen   = input.int(14, "RSI 기간",          minval = 2,  group = grpM)
+rsiLong  = input.int(55, "롱 허용 RSI 하한",  minval = 50, maxval = 100, group = grpM)
+rsiShort = input.int(45, "숏 허용 RSI 상한",  minval = 0,  maxval = 50,  group = grpM)
+
+// ── 3) 변동성·세션 ───────────────────────────────────────
+grpV       = "3) 변동성·세션"
+atrLen     = input.int(14,    "ATR 기간",                    minval = 2,   group = grpV)
+atrMult    = input.float(1.5, "ATR 손절 배수(참고 표시용)",  minval = 0.1, step = 0.1, group = grpV)
+sess       = input.session("0910-1520", "신호 허용 세션(KRX 정규장)", group = grpV)
+sessFilter = input.bool(true, "세션 밖에서는 신호를 끄기", group = grpV)
+
+// ── 4) 웹훅(선택) ────────────────────────────────────────
+grpA      = "4) 웹훅(선택)"
+useAlert  = input.bool(false, "alert() 로 JSON 전송", group = grpA)
+secret    = input.string("PUT_YOUR_SECRET", "공유 시크릿(수신 서버와 같은 값)", group = grpA)
+
+// ── 계산 ─────────────────────────────────────────────────
+emaFast  = ta.ema(close, emaFastLen)
+emaSlow  = ta.ema(close, emaSlowLen)
+emaTrend = ta.ema(close, emaTrendLen)
+rsi      = ta.rsi(close, rsiLen)
+atr      = ta.atr(atrLen)
+
+inSess    = not sessFilter or not na(time(timeframe.period, sess, "Asia/Seoul"))
+trendUp   = close > emaTrend and emaFast > emaSlow and rsi >= rsiLong
+trendDown = close < emaTrend and emaFast < emaSlow and rsi <= rsiShort
+
+longSig  = ta.crossover(emaFast, emaSlow)  and trendUp   and inSess
+shortSig = ta.crossunder(emaFast, emaSlow) and trendDown and inSess
+
+// ── 표시 ─────────────────────────────────────────────────
+plot(emaFast,  "EMA fast",  color.new(color.teal,   0), 2)
+plot(emaSlow,  "EMA slow",  color.new(color.orange, 0), 2)
+plot(emaTrend, "EMA trend", color.new(color.gray,   0), 3)
+
+plotshape(longSig,  "Long",  shape.triangleup,   location.belowbar, color.new(color.teal, 0), size = size.tiny, text = "L")
+plotshape(shortSig, "Short", shape.triangledown, location.abovebar, color.new(color.red,  0), size = size.tiny, text = "S")
+bgcolor(trendUp ? color.new(color.teal, 93) : trendDown ? color.new(color.red, 93) : na, title = "추세 배경")
+
+// 참고용 손절 거리(주문과 무관, 화면 확인용)
+plot(longSig  ? close - atrMult * atr : na, "롱 참고 손절", color.new(color.teal, 40), 1, plot.style_linebr)
+plot(shortSig ? close + atrMult * atr : na, "숏 참고 손절", color.new(color.red,  40), 1, plot.style_linebr)
+
+// ── 웹훅 예시 1: 알림 조건(경고 만들기 창에서 선택) ──────
+// 메시지는 정적 문자열이어야 하므로, TradingView가 치환하는 자리표시자를 씁니다.
+// {{ticker}} {{interval}} {{close}} {{time}} 는 알림이 나갈 때 실제 값으로 바뀝니다.
+alertcondition(longSig,  "A∴ Long",  '{"secret":"PUT_YOUR_SECRET","action":"buy","symbol":"{{ticker}}","tf":"{{interval}}","price":"{{close}}"}')
+alertcondition(shortSig, "A∴ Short", '{"secret":"PUT_YOUR_SECRET","action":"sell","symbol":"{{ticker}}","tf":"{{interval}}","price":"{{close}}"}')
+
+// ── 웹훅 예시 2: alert() 로 직접 전송(값을 코드에서 조립) ─
+// 위 4) 그룹의 "alert() 로 JSON 전송"을 켜고,
+// 경고 만들기에서 조건을 "Any alert() function call"로 고르면 아래 메시지가 전송됩니다.
+longMsg  = '{"secret":"' + secret + '","action":"buy","symbol":"' + syminfo.ticker + '","tf":"' + timeframe.period + '","price":' + str.tostring(close) + ',"stop":' + str.tostring(close - atrMult * atr) + '}'
+shortMsg = '{"secret":"' + secret + '","action":"sell","symbol":"' + syminfo.ticker + '","tf":"' + timeframe.period + '","price":' + str.tostring(close) + ',"stop":' + str.tostring(close + atrMult * atr) + '}'
+
+if useAlert and longSig
+    alert(longMsg, alert.freq_once_per_bar_close)
+if useAlert and shortSig
+    alert(shortMsg, alert.freq_once_per_bar_close)
+
+// ※ 받는 쪽(수신 서버)에서 반드시 확인할 것
+//   1) secret 값 일치 여부  2) 같은 봉(bar) 중복 수신 차단  3) 허용 종목·수량 상한
+//   4) 주문 전 잔고·한도 점검  5) 실패 시 재전송 대신 로그 후 중단(중복 주문 방지)
