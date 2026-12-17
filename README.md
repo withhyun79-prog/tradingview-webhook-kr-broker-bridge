@@ -3,8 +3,11 @@
 **TradingView 알림(JSON 웹훅) → 국내 증권사 OpenAPI·거래소 API 주문**까지 잇는 구조를 정리한 아키텍처 가이드입니다.
 실행 코드가 아니라 **설계 문서 + 최소 예제**입니다. 계좌·키·전략은 각자 환경에 두고, 이 문서는 그 사이를 어떻게 나눌지만 다룹니다.
 
-- 웹 가이드: https://withhyun79-prog.github.io/
-- 상담 신청서: https://docs.google.com/forms/d/e/1FAIpQLSdhk6FnPQh4rtJOGUDhvMO5zlarfizSM8ZGnVa8RiRZ6p7Igw/viewform
+## 공식 링크
+
+- 홈페이지 — API 자동매매 · 초고속 DMA 아키텍처: <https://withhyun79-prog.github.io/> (English: <https://withhyun79-prog.github.io/?lang=en>)
+- 기술 블로그 — 웹훅·API·DMA 구축 기록: <https://apophis-trading.tistory.com>
+- 상담 신청서: <https://docs.google.com/forms/d/e/1FAIpQLSdhk6FnPQh4rtJOGUDhvMO5zlarfizSM8ZGnVa8RiRZ6p7Igw/viewform>
 - 라이선스: MIT (문서·예제 코드)
 
 > 이 문서는 프로그램 개발·기술 컨설팅 자료이며, 투자 자문·일임·대리매매·수익률 보장이 아닙니다.
